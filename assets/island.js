@@ -164,9 +164,65 @@
     }
   };
 
+  const SCENE_SRC = './assets/island-scene.js?v=12';
+  // Requested together with the engine instead of after it has downloaded and built the scene.
+  // Keep in sync with the texture names in island-scene.js (a stale entry only costs a wasted request).
+  const SCENE_TEXTURES = [
+    'aristea-wreck.9755a7a5aed0.hdr',
+    'brick_wall_07_diff_1k.f0fc52860f9e.webp',
+    'brick_wall_07_nor_gl_1k.35ef930e8a79.webp',
+    'brick_wall_07_rough_1k.55d7f70e0daf.webp',
+    'chelsea-sandstone_blocks_08_diff_2k.9a92cae1a2e5.webp',
+    'chelsea-sandstone_blocks_08_nor_gl_1k.5867c0e18234.webp',
+    'chelsea-sandstone_blocks_08_rough_1k.fe720bd2fca2.webp',
+    'garden-granite-sandy-variation.45fdb5fabe47.webp',
+    'garden-granite-variation.4d2746ccc073.webp',
+    'garden-light-cobblestone-1.6b050f15b66a.webp',
+    'garden-light-cobblestone-2.3325c4bba3c7.webp',
+    'garden-light-cobblestone-3.e6b1d709c59d.webp',
+    'garden-light-cobblestone-4.ae0b82dcf8ef.webp',
+    'garden-limestone-color.4a431cfdee46.webp',
+    'garden-limestone-normal.a02002fc3ab2.webp',
+    'garden-limestone-rough.7460d7ef2308.webp',
+    'garden-slate-color.2dd9cbbcd1e2.webp',
+    'garden-slate-normal.27a1da1994c4.webp',
+    'garden-slate-rough.672b1b04bffd.webp',
+    'garden-water-height-color.5600e0deb0d4.webp',
+    'refined-coastal-stone.2649b8b5e381.webp',
+    'refined-grass.ffec30b9bbc3.webp',
+    'refined-wood.bb9e31a98442.webp',
+    'white_sandstone_blocks_02_diff_1k.1b77635b53f0.webp',
+    'white_sandstone_blocks_02_nor_gl_1k.d44bf0269a1e.webp',
+    'white_sandstone_blocks_02_rough_1k.de9a76ceec04.webp',
+  ];
+
   let diorama = null;
   let sceneRequested = false;
   let mountScene = () => {};
+  let warmed = false;
+  const warmImages = [];
+
+  // Start downloading the island: on intent (pointer or focus on an island button), or when it opens
+  function warmIsland() {
+    if (warmed) return;
+    warmed = true;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'script';
+    link.href = SCENE_SRC;
+    document.head.appendChild(link);
+    SCENE_TEXTURES.forEach((name) => {
+      const url = './assets/scene/textures/optimized/' + name;
+      if (name.endsWith('.hdr')) {
+        fetch(url).then((r) => r.arrayBuffer()).catch(() => {});
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous'; // same request mode as the engine's loader, so the cache is shared
+      img.src = url;
+      warmImages.push(img);
+    });
+  }
   let hoveredId = null;
   let selectedId = null;
   // Visitors who ask the OS for reduced motion get a still island (camera moves become instant)
@@ -317,9 +373,10 @@
     mountScene = () => {
     if (sceneRequested) return;
     sceneRequested = true;
+    warmIsland();
     startSlowTimer();
     const script = document.createElement('script');
-    script.src = './assets/island-scene.js?v=11';
+    script.src = SCENE_SRC;
     script.async = true;
     script.onerror = () => { console.error('Failed to load island-scene.js'); markFailed(); };
     script.onload = () => {
@@ -345,6 +402,7 @@
             el.hidden = false;
           });
           anchorEl.hidden = !selectedId;
+          warmImages.length = 0;
           emitIslandEvent({ type: 'ready' });
         },
         failed: markFailed
@@ -400,6 +458,14 @@
     if (mmIslandBtn) mmIslandBtn.addEventListener('click', () => switchToIslandView());
     const footerIslandBtn = document.getElementById('footerIslandBtn');
     if (footerIslandBtn) footerIslandBtn.addEventListener('click', () => switchToIslandView());
+
+    // Pointing at an island button is a good sign it is about to be pressed (skipped on data saver)
+    if (!(navigator.connection && navigator.connection.saveData)) {
+      [switchToIslandBtn, navIslandBtn, mmIslandBtn, footerIslandBtn].forEach((btn) => {
+        if (!btn) return;
+        ['pointerenter', 'focus', 'touchstart'].forEach((type) => btn.addEventListener(type, warmIsland, { once: true, passive: true }));
+      });
+    }
 
     // Bind Modal close events
     const closeBtn = document.getElementById('landmarkCloseBtn');
