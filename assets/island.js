@@ -164,7 +164,7 @@
     }
   };
 
-  const SCENE_SRC = './assets/island-scene.js?v=12';
+  const SCENE_SRC = './assets/island-scene.js?v=13';
   // Requested together with the engine instead of after it has downloaded and built the scene.
   // Keep in sync with the texture names in island-scene.js (a stale entry only costs a wasted request).
   const SCENE_TEXTURES = [
@@ -188,6 +188,7 @@
     'garden-slate-normal.27a1da1994c4.webp',
     'garden-slate-rough.672b1b04bffd.webp',
     'garden-water-height-color.5600e0deb0d4.webp',
+    'meadow-turf.99892f203cc1.webp',
     'refined-coastal-stone.2649b8b5e381.webp',
     'refined-grass.ffec30b9bbc3.webp',
     'refined-wood.bb9e31a98442.webp',
